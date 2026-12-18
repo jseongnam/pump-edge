@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>냉각수 순환 관제</title>
+<link rel="stylesheet" href="/dashboard.css">
+<script src="/dashboard.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-icon" aria-hidden="true">≋</span><div><div class="brand-title">냉각수 순환 관제</div><div class="brand-sub">냉각수 계통 <span>·</span> LOOP-01</div></div></div>
+  <div class="header-controls">
+    <div class="mode-switch" aria-label="데이터 모드">
+      <button id="sim-mode" aria-pressed="true">시뮬레이션</button>
+      <button id="live-mode" aria-pressed="false">실측 모니터링</button>
+    </div>
+    <div id="connection" class="connection" role="status"><i></i><span>연결 확인 중</span></div>
+  </div>
+</header>
+<main>
+  <div class="page-heading">
+    <div><p class="eyebrow">LOOP-01 <span>/</span> 단일 펌프 계통</p><h1>순환 운전 현황</h1></div>
+    <div class="source" id="source">데이터 소스 <b>가상 운전 조건</b></div>
+  </div>
+  <section class="metrics" aria-label="주요 운전 지표">
+    <article class="metric"><div class="metric-label">순환 유량 <span>FT-101</span></div><div class="metric-number"><strong id="flow-value">—</strong><small>m³/h</small></div><div class="metric-detail" id="flow-detail">예측값</div></article>
+    <article class="metric"><div class="metric-label">배관 수두손실 <span>DP-101</span></div><div class="metric-number"><strong id="head-value">—</strong><small>m</small></div><div class="metric-detail" id="head-detail">예측값</div></article>
+    <article class="metric"><div class="metric-label">배관 저항 <span>b</span></div><div class="metric-number"><strong id="b-value">—</strong><small>m/(m³/h)²</small></div><div class="metric-detail" id="b-detail">갱신 이력 확인 중</div></article>
+  </section>
+
+  <section id="drift-panel" class="panel drift-panel" aria-label="실시간 저항 보정" hidden>
+    <header class="panel-header">
+      <div><h2>배관 저항 변화 데모</h2><p>합성 센서 CSV · <span id="demo-window">2분 데이터 창</span></p></div>
+      <div id="demo-progress" class="demo-progress">재생 준비 중</div>
+    </header>
+    <div class="drift-body">
+      <div class="drift-equation">
+        <div class="metric-label">갱신된 운전점 방정식</div>
+        <div class="equation-number" id="demo-equation">—</div>
+        <div class="metric-detail" id="demo-countdown">센서 입력 준비 중</div>
+      </div>
+      <dl class="drift-values">
+        <div><dt>데모 기준 저항</dt><dd id="demo-true-b">—</dd></div>
+        <div><dt>현재 적용 저항</dt><dd id="demo-fit-b">—</dd></div>
+        <div><dt>초기 저항 고정 유량</dt><dd id="demo-fixed-flow">—</dd></div>
+        <div><dt>갱신 저항 적용 유량</dt><dd id="demo-updated-flow">—</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="comparison-panel" class="panel comparison-panel" aria-labelledby="comparison-title" hidden>
+    <header class="panel-header">
+      <div><h2 id="comparison-title">배관 저항 갱신 전후 유량 비교</h2><p id="comparison-scope">첫 보정 이후 같은 센서값을 기준으로 누적 MAE 계산</p></div>
+      <button class="secondary" id="download-comparison" disabled>비교 CSV 내보내기</button>
+    </header>
+    <dl class="comparison-metrics">
+      <div><dt>초기 저항 고정 MAE</dt><dd id="fixed-mae">—</dd></div>
+      <div><dt>갱신 저항 MAE</dt><dd id="adaptive-mae">—</dd></div>
+      <div><dt>MAE 감소율</dt><dd id="mae-reduction">—</dd></div>
+    </dl>
+    <div class="comparison-chart"><canvas id="comparison-canvas" role="img" aria-label="시간에 따른 합성 센서 유량, 초기 저항 고정 유량 및 갱신 저항 유량 비교"></canvas></div>
+    <footer class="panel-footer">
+      <span><i class="line-key sensor-key"></i>합성 센서</span>
+      <span><i class="line-key fixed-key"></i>초기 저항 고정</span>
+      <span><i class="line-key adaptive-key"></i>갱신 저항</span>
+      <span><i class="line-key update-key"></i>저항 갱신 시점</span>
+    </footer>
+  </section>
+
+  <div class="grid">
+    <section class="panel diagram-panel">
+      <header class="panel-header"><div><h2>배관 흐름</h2><p id="diagram-caption">예측 유량에 따라 흐름 속도가 달라집니다</p></div><button class="secondary" id="pause-motion" aria-pressed="false">애니메이션 일시정지</button></header>
+      <div class="diagram">
+        <canvas id="pipe" aria-label="탱크, 순환 펌프, 조절밸브, 열교환기로 구성한 폐회로 배관 모식도" role="img"></canvas>
+      </div>
+      <footer class="panel-footer"><span><i class="legend cyan"></i>흐름</span><span><i class="legend slate"></i>배관 및 기기</span><span id="diagram-state" class="diagram-state">예측 대기</span></footer>
+    </section>
+
+    <section class="panel operating">
+      <header class="panel-header"><div><h2 id="operating-title">운전 조건</h2><p id="operating-description">가상 운전 조건 · 현재 브라우저에 적용</p></div></header>
+      <div id="simulation-controls" class="panel-body controls">
+        <div class="range-group"><label for="speed">펌프 회전수 비율</label><output id="speed-display" for="speed">90%</output><input id="speed" type="range" min="0" max="100" value="90"><div class="range-label"><span>정지</span><span>기준 속도</span></div></div>
+        <div class="range-group"><label for="valve">조절밸브 개도</label><output id="valve-display" for="valve">80%</output><input id="valve" type="range" min="0" max="100" value="80"><div class="range-label"><span>닫힘</span><span>열림</span></div></div>
+        <label class="method-label" for="method">계산 방법</label><select id="method"><option value="closed_form">해석해</option><option value="bisection">이분법</option><option value="taylor">Taylor 후보 검증</option><option value="warm_start">Warm start + Newton</option></select>
+        <div class="presets"><button class="secondary" data-speed="60" data-valve="65">저부하</button><button class="secondary" data-speed="90" data-valve="80">일반 운전</button><button class="secondary" data-speed="100" data-valve="100">최대 개방</button></div>
+        <dl class="details"><div><dt>실제 사용 해법</dt><dd id="method-used">—</dd></div><div><dt>검증 잔차</dt><dd id="residual">—</dd></div><div><dt>운전점 식</dt><dd id="sim-equation">—</dd></div></dl>
+        <p class="callout" id="prediction-note" role="status" hidden></p>
+      </div>
+      <div id="live-controls" class="panel-body" hidden>
+        <dl class="details live-details"><div><dt>수신 상태</dt><dd id="live-state">대기</dd></div><div><dt>마지막 측정</dt><dd id="live-at">—</dd></div><div><dt>운전 상태 태그</dt><dd id="live-tag">—</dd></div></dl>
+        <p class="callout" id="live-note">센서 게이트웨이가 측정값을 보내면 화면이 갱신됩니다.</p>
+      </div>
+    </section>
+
+    <section class="panel trend-panel">
+      <header class="panel-header"><div><h2>유량 추이</h2><p id="trend-caption">이 화면에서 계산한 최근 예측값</p></div><button class="secondary" id="download">CSV 내보내기</button></header>
+      <div class="trend"><canvas id="trend" role="img" aria-label="유량의 시간별 변화 그래프"></canvas></div>
+    </section>
+    <section class="panel calibration-panel">
+      <header class="panel-header"><div><h2>저항 갱신</h2><p>최근 시간창 처리 결과</p></div></header>
+      <div class="panel-body"><p id="cal-status" class="cal-status">확인 중</p><dl class="details"><div><dt>최근 처리 정각</dt><dd id="cal-time">—</dd></div><div><dt>정상 데이터 블록</dt><dd id="cal-blocks">—</dd></div><div><dt>입력 품질</dt><dd id="input-quality">—</dd></div><div><dt>마지막 갱신 성공</dt><dd id="last-calibrated">—</dd></div></dl><p class="micro" id="server-time">서버 시각 —</p></div>
+    </section>
+  </div>
+  <details class="panel benchmark-panel" id="benchmark-panel">
+    <summary>수치해법과 학습 모델 벤치마크</summary>
+    <div class="panel-body">
+      <p id="benchmark-status" class="micro" role="status">비교표를 열면 결과를 불러옵니다.</p>
+      <p class="micro">동일한 합성 펌프 이차식에서 비교했습니다. CPU 시간에 모델 추론을 포함하며 Go–Python HTTP 왕복은 제외합니다. 잔차 통과 기준은 |F(Q)| ≤ 10⁻⁷ m입니다.</p>
+      <div class="benchmark-table" tabindex="0" role="region" aria-label="벤치마크 결과 표">
+        <table>
+          <thead><tr><th scope="col">해법</th><th scope="col">잔차 통과</th><th scope="col">유량 MAE (m³/h)</th><th scope="col">평균 함수 평가</th><th scope="col">평균 미분 평가</th><th scope="col">CPU p50 (µs)</th><th scope="col">CPU p95 (µs)</th></tr></thead>
+          <tbody id="benchmark-rows"></tbody>
+        </table>
+      </div>
+      <a class="secondary benchmark-link" href="/benchmark.csv" download>벤치마크 CSV 다운로드</a>
+    </div>
+  </details>
+</main>
+</body>
+</html>
