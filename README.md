@@ -1,5 +1,5 @@
 ## 시연 영상
-
+[시연 영상 보기 (약 70초)]
 https://github.com/user-attachments/assets/04c2ac02-ed46-472e-a5eb-be84446e61b3
 
 
