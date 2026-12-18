@@ -1,3 +1,8 @@
+## 시연 영상
+
+https://github.com/user-attachments/assets/04c2ac02-ed46-472e-a5eb-be84446e61b3
+
+
 ## Windows x64 빠른 실행
 
 Python 3.11 또는 3.12를 설치한 뒤 START.cmd를 실행하세요. 첫 실행 시 인터넷으로 PyTorch와 NumPy를 설치합니다. START.cmd --record는 촬영 화면, START.cmd --check는 연결 검증 후 종료입니다. Python 포트는 자동 배정합니다. 자동으로 열린 탭을 사용하세요. Ctrl+C로 종료합니다. Go와 웹 소스를 수정하면 go build -o pump-edge.exe . 로 다시 빌드하세요.
